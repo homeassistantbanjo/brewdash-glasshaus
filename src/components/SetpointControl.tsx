@@ -4,7 +4,7 @@ import { useBreweryActions } from '../hooks/useBreweryActions';
 
 const STEP = 0.5;   // °F per tap
 const MIN = 32;     // sane guard rails for a glycol-jacketed fermenter
-const MAX = 80;
+const MAX = 100;    // headroom for kveik (~90–95°F) + warm diacetyl rests / conditioning
 
 /**
  * Setpoint ±  with STEP + CONFIRM semantics. Tapping ± adjusts a *pending* value
