@@ -51,6 +51,10 @@ export async function batchStats(batchNo, { sourceTank = null } = {}) {
   const liveFg = sourceTank ? await liveTiltGravity(sourceTank) : null;
 
   return {
+    // The real beer name (recipe name), so a keg's beer_batch can be the NAME even
+    // when the caller only had the batch NUMBER. detail.name/recipe.name is the
+    // recipe name in the BF sidecar's normalized shape.
+    name: detail.name || recipe?.name || null,
     style: detail.style || recipe?.style?.name || recipe?.style || null,
     srm: num(detail.srm) ?? num(recipe?.color),
     ibu: num(detail.ibu) ?? num(recipe?.ibu),

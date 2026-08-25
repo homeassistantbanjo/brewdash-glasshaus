@@ -99,9 +99,28 @@ async function doKegAction(id, action, params = {}) {
       const batch = params.batch || {};
       const bfNo = batch.batchNo ?? params.batchNo ?? null;
       const bf = bfNo != null ? await batchStats(bfNo, { sourceTank: params.sourceTank }) : {};
-      const merged = { ...bf, ...batch, style: batch.style ?? bf.style };  // manual overrides BF
+      // Prefer a real beer NAME. Historically the caller sometimes passed the batch
+      // NUMBER as `name` (kegs 144/149/150 show as "144" etc.) — if the supplied name
+      // is missing or a bare number, use Brewfather's resolved recipe name instead.
+      const isNumericName = (n) => n == null || /^#?\d{1,6}$/.test(String(n).trim());
+      const resolvedName = isNumericName(batch.name) ? (bf.name ?? batch.name ?? null) : batch.name;
+      const merged = { ...bf, ...batch, name: resolvedName, style: batch.style ?? bf.style };  // manual overrides BF
       const { patch, event } = K.kegBatch(keg, merged, { at, sourceTank: params.sourceTank });
       db.patchKeg(id, patch, at); db.addEvent(id, event);
+    } else if (action === 'resolveName') {
+      // Backfill: this keg's beer_batch is a bare batch NUMBER — replace it with the
+      // real recipe name from Brewfather. No-op if the name isn't numeric or BF can't
+      // resolve it. batchNo to look up = the current numeric beer_batch.
+      const cur = keg.beer_batch;
+      if (cur == null || !/^#?\d{1,6}$/.test(String(cur).trim())) {
+        return { ok: true, keg: withHealth(keg), warn: 'name is not a bare number — left as-is' };
+      }
+      const no = String(cur).replace(/^#/, '');
+      const bf = await batchStats(no);
+      if (!bf.name) return { ok: false, error: `Brewfather has no name for batch ${no}` };
+      const patch = { beer_batch: bf.name, beer_style: keg.beer_style ?? bf.style ?? null };
+      db.patchKeg(id, patch, at);
+      db.addEvent(id, { action: 'name-resolved', at, detail: { from: cur, to: bf.name } });
     } else if (action === 'note') {
       db.addEvent(id, { action: 'note', at, detail: { text: String(params.text || '') } });
     } else {
