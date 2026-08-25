@@ -208,7 +208,12 @@ export function tapOnto(keg, tapNo, tapLine, { at } = {}) {
   const warn = h.due ? `Tap ${tapNo} line cleaned ${h.cleanAgeDays}d ago (>${h.lifeDays}d) — clean the line first` : null;
   return {
     warn,
-    tapPatch: { current_keg: keg.id },
+    // Connecting a real keg overrides any guest beer on this line (a tap shows
+    // a keg OR a guest, never both) — clear the guest_* fields.
+    tapPatch: {
+      current_keg: keg.id,
+      guest_beer: null, guest_style: null, guest_abv: null, guest_srm: null, guest_ibu: null, guest_fg: null,
+    },
     tapEvent: { action: 'keg-connected', at, detail: { keg: keg.id, beer: keg.beer_batch || null } },
   };
 }

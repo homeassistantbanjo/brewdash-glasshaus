@@ -10,13 +10,22 @@ export interface KegHealth {
 }
 export interface Keg {
   id: string; label: string; type: string; size_l: number; status: string; tap: number | null;
-  beer_batch: string | null; beer_style: string | null; beer_abv: number | null; filled_at: string | null;
+  beer_batch: string | null; beer_style: string | null; beer_abv: number | null;
+  // Present in the /api/kegs payload (Brewfather-sourced stats) — typed here so
+  // the taplist can show the same IBU/SRM/FG/OG chips the kiosk (taplistHtml) does.
+  beer_srm?: number | null; beer_ibu?: number | null; beer_fg?: number | null; beer_og?: number | null;
+  filled_at: string | null;
   lid_seal_at: string | null; lid_seal_life: number; post_seal_at: string | null; post_seal_life: number;
   dip_seal_at: string | null; dip_seal_life: number; cleaned_at: string | null; clean_type: string | null; clean_life: number;
   retired_at: string | null; notes: string | null; health: KegHealth;
 }
 export interface TapHealth { cleanAgeDays: number | null; lifeDays: number; due: boolean; soon: boolean }
-export interface TapLine { tap: number; label: string; cleaned_at: string | null; clean_life: number; current_keg: string | null; health: TapHealth }
+export interface TapLine {
+  tap: number; label: string; cleaned_at: string | null; clean_life: number; current_keg: string | null; health: TapHealth;
+  // Guest beer put directly on the tap (no tracked keg). Present when current_keg is null.
+  guest_beer?: string | null; guest_style?: string | null; guest_abv?: number | null;
+  guest_srm?: number | null; guest_ibu?: number | null; guest_fg?: number | null;
+}
 
 /** Polls the keg service's fleet + tap-line lists. Mirrors useEstate's shape (HausWatch). */
 export function useKegs(pollMs = 8000) {

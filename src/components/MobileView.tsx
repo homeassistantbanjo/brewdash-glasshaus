@@ -5,6 +5,7 @@ import { TankControls } from './TankControls';
 import { SetpointControl } from './SetpointControl';
 import { FermPlanSummary } from './FermPlanSummary';
 import { KegsView } from './KegsView';
+import { TapListView } from './TapListView';
 import { BrewDayView } from './BrewDayView';
 import { InsightsView } from './InsightsView';
 import { GraphsView } from './GraphsView';
@@ -57,7 +58,7 @@ function readiness(b: ActiveBatch): { headline: string; sub: string; color: stri
   return { headline: 'TERMINAL', sub: 'at final gravity — confirming', color: t.cyan };
 }
 
-type MView = 'tanks' | 'graphs' | 'insights' | 'brewday' | 'kegs';
+type MView = 'tanks' | 'graphs' | 'insights' | 'brewday' | 'kegs' | 'taplist';
 
 export function MobileView() {
   useThemeName(); // re-render on theme switch
@@ -120,6 +121,7 @@ export function MobileView() {
           </>
         )}
         {view === 'kegs' && <KegsView />}
+        {view === 'taplist' && <TapListView />}
         {view === 'brewday' && <BrewDayView />}
         {view === 'insights' && <InsightsView />}
         {view === 'graphs' && <GraphsView />}
@@ -128,7 +130,7 @@ export function MobileView() {
       {/* ── BOTTOM NAV — thumb-reachable, fixed ─────────────────────────────── */}
       <nav style={{
         position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 20,
-        display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)',
+        display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)',
         background: hexA(theme.color.bgBase, 0.96), backdropFilter: `blur(${theme.blur})`,
         WebkitBackdropFilter: `blur(${theme.blur})`,
         borderTop: `1px solid ${theme.color.panelBorder}`,
@@ -136,7 +138,7 @@ export function MobileView() {
       }}>
         {([
           ['tanks', '🍺', 'Tanks'], ['graphs', '📈', 'Graphs'], ['insights', '✦', 'Insights'],
-          ['brewday', '⚗', 'Brew'], ['kegs', '🛢', 'Kegs'],
+          ['brewday', '⚗', 'Brew'], ['kegs', '🛢', 'Kegs'], ['taplist', '🍺', 'On Tap'],
         ] as const).map(([v, icon, label]) => {
           const on = view === v;
           return (

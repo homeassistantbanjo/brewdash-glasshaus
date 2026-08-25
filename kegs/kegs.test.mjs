@@ -146,6 +146,18 @@ test('tapOnto warns when the line is overdue but still allows the tap', () => {
   assert.equal(tapOnto(k, 3, cleanLine, { at: iso(NOW) }).warn, null, 'fresh line → no warning');
 });
 
+test('tapOnto clears any guest beer — a real keg overrides a guest line', () => {
+  const k = keg({ id: 'keg-009', status: 'filled', beer_batch: 'Pale #7' });
+  // line currently holds a guest beer
+  const guestLine = { tap: 5, cleaned_at: iso(NOW - 2 * DAY), clean_life: 14, guest_beer: 'Founders All Day IPA' };
+  const { tapPatch } = tapOnto(k, 5, guestLine, { at: iso(NOW) });
+  assert.equal(tapPatch.current_keg, 'keg-009');
+  // every guest field is nulled so the tap shows the keg, not the stale guest
+  for (const f of ['guest_beer', 'guest_style', 'guest_abv', 'guest_srm', 'guest_ibu', 'guest_fg']) {
+    assert.equal(tapPatch[f], null, `${f} should be cleared`);
+  }
+});
+
 test('cleanTapLine records the clean date + event', () => {
   const { patch, event } = cleanTapLine({ tap: 1 }, { at: iso(NOW) });
   assert.equal(patch.cleaned_at, iso(NOW));

@@ -122,6 +122,35 @@ async function doTapAction(tap, action, params = {}) {
     await mirrorTap(tap);
     return { ok: true, tap: withTapHealth(db.getTap(tap)) };
   }
+  // Put a beer NOT in the keg fleet directly on this tap (guest/commercial/
+  // donation/untracked homebrew). Requires a name. Numeric stats are optional;
+  // a missing/blank one stores null. Setting a guest clears any current_keg —
+  // a tap shows a guest OR a keg, never both.
+  if (action === 'setGuest') {
+    const b = params.beer ?? {};
+    const name = (b.name ?? '').toString().trim();
+    if (!name) return { ok: false, error: 'beer name required' };
+    const num = (v) => { if (v === undefined || v === null || v === '') return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
+    const patch = {
+      current_keg: null,
+      guest_beer: name,
+      guest_style: (b.style ?? '').toString().trim() || null,
+      guest_abv: num(b.abv), guest_srm: num(b.srm), guest_ibu: num(b.ibu), guest_fg: num(b.fg),
+    };
+    db.patchTap(tap, patch, at);
+    db.addTapEvent(tap, { action: 'guest-set', at, detail: { beer: name, style: patch.guest_style } });
+    await mirrorTap(tap);
+    return { ok: true, tap: withTapHealth(db.getTap(tap)) };
+  }
+  // Pull a guest beer off the tap (clears all guest_* fields).
+  if (action === 'clearGuest') {
+    db.patchTap(tap, {
+      guest_beer: null, guest_style: null, guest_abv: null, guest_srm: null, guest_ibu: null, guest_fg: null,
+    }, at);
+    db.addTapEvent(tap, { action: 'guest-cleared', at, detail: {} });
+    await mirrorTap(tap);
+    return { ok: true, tap: withTapHealth(db.getTap(tap)) };
+  }
   return { ok: false, error: `unknown tap action "${action}"` };
 }
 
@@ -428,9 +457,20 @@ const server = createServer(async (req, res) => {
 
   // ── the public taplist display (Pi 5 kiosk points here) ──
   if (p === '/taplist') {
+    // On tap = tapped kegs (beer from the keg) + guest lines (beer set directly
+    // on the tap). Guest lines are mapped into the same keg-like shape
+    // taplistHtml renders, so they interleave by tap number. A line with a
+    // current_keg is covered by the keg branch; guest fields are ignored there.
     const tapped = db.listKegs().filter((k) => k.status === 'tapped');
+    const guestLines = db.listTaps()
+      .filter((t) => !t.current_keg && t.guest_beer)
+      .map((t) => ({
+        id: `tap-${t.tap}`, tap: t.tap, label: t.label,
+        beer_batch: t.guest_beer, beer_style: t.guest_style, beer_abv: t.guest_abv,
+        beer_srm: t.guest_srm, beer_ibu: t.guest_ibu, beer_fg: t.guest_fg,
+      }));
     let soon = []; try { soon = await comingSoon(); } catch { soon = []; }  // never break the board
-    return html(res, 200, taplistHtml(tapped, soon));
+    return html(res, 200, taplistHtml([...tapped, ...guestLines], soon));
   }
 
   return json(res, 404, { error: 'not found' });
