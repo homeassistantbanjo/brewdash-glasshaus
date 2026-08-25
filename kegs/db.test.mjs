@@ -73,6 +73,27 @@ test('patchTap updates line clean + current keg; tap events log', () => {
   assert.equal(tapEventsFor(3)[0].action, 'line-cleaned');
 });
 
+test('patchTap round-trips guest beer fields and clears them', () => {
+  ensureTaps(8, NOW);
+  const at = '2026-07-21T00:00:00.000Z';
+  // set a guest beer directly on tap 5 (no keg)
+  const set = patchTap(5, {
+    current_keg: null, guest_beer: 'Founders All Day IPA', guest_style: 'Session IPA',
+    guest_abv: 4.7, guest_srm: 6, guest_ibu: 42, guest_fg: 1.01,
+  }, at);
+  assert.equal(set.guest_beer, 'Founders All Day IPA');
+  assert.equal(set.guest_style, 'Session IPA');
+  assert.equal(set.guest_abv, 4.7);
+  assert.equal(set.guest_ibu, 42);
+  assert.equal(set.current_keg, null);
+  // clearing nulls every guest field
+  const cleared = patchTap(5, {
+    guest_beer: null, guest_style: null, guest_abv: null, guest_srm: null, guest_ibu: null, guest_fg: null,
+  }, at);
+  assert.equal(cleared.guest_beer, null);
+  assert.equal(cleared.guest_abv, null);
+});
+
 test('seal lifespans default correctly on create', () => {
   const k = createKeg({ id: 'keg-001', at: NOW });
   assert.equal(k.lid_seal_life, 730);

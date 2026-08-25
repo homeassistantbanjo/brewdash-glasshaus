@@ -59,7 +59,14 @@ function initSchema(d) {
       clean_life  INTEGER DEFAULT 14,
       current_keg TEXT,
       notes       TEXT,
-      updated_at  TEXT
+      updated_at  TEXT,
+      -- GUEST beer: a beer put directly on a tap WITHOUT a tracked keg (guest
+      -- keg, commercial, donation, untracked homebrew). A tap shows its keg's
+      -- beer when current_keg is set, else these guest_* fields. Mutually
+      -- exclusive in practice: tapping a keg clears guest; setting guest clears
+      -- current_keg.
+      guest_beer  TEXT, guest_style TEXT, guest_abv REAL,
+      guest_srm   REAL, guest_ibu REAL, guest_fg REAL
     );
     CREATE TABLE IF NOT EXISTS tap_events (
       id     INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -80,10 +87,20 @@ function initSchema(d) {
   for (const [col, type] of addCols) {
     if (!have.has(col)) d.exec(`ALTER TABLE kegs ADD COLUMN ${col} ${type}`);
   }
+  // Same for tap_lines guest_* columns on an already-existing table.
+  const haveTap = new Set(d.prepare(`PRAGMA table_info(tap_lines)`).all().map((c) => c.name));
+  const addTapCols = [
+    ['guest_beer', 'TEXT'], ['guest_style', 'TEXT'], ['guest_abv', 'REAL'],
+    ['guest_srm', 'REAL'], ['guest_ibu', 'REAL'], ['guest_fg', 'REAL'],
+  ];
+  for (const [col, type] of addTapCols) {
+    if (!haveTap.has(col)) d.exec(`ALTER TABLE tap_lines ADD COLUMN ${col} ${type}`);
+  }
 }
 
 // ── tap lines ──────────────────────────────────────────────────────────────
-const TAP_COLS = ['label', 'cleaned_at', 'clean_life', 'current_keg', 'notes'];
+const TAP_COLS = ['label', 'cleaned_at', 'clean_life', 'current_keg', 'notes',
+  'guest_beer', 'guest_style', 'guest_abv', 'guest_srm', 'guest_ibu', 'guest_fg'];
 
 export function listTaps() { return db().prepare('SELECT * FROM tap_lines ORDER BY tap').all(); }
 export function getTap(tap) { return db().prepare('SELECT * FROM tap_lines WHERE tap = ?').get(tap) || null; }

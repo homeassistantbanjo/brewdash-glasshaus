@@ -20,7 +20,12 @@ export interface Keg {
   retired_at: string | null; notes: string | null; health: KegHealth;
 }
 export interface TapHealth { cleanAgeDays: number | null; lifeDays: number; due: boolean; soon: boolean }
-export interface TapLine { tap: number; label: string; cleaned_at: string | null; clean_life: number; current_keg: string | null; health: TapHealth }
+export interface TapLine {
+  tap: number; label: string; cleaned_at: string | null; clean_life: number; current_keg: string | null; health: TapHealth;
+  // Guest beer put directly on the tap (no tracked keg). Present when current_keg is null.
+  guest_beer?: string | null; guest_style?: string | null; guest_abv?: number | null;
+  guest_srm?: number | null; guest_ibu?: number | null; guest_fg?: number | null;
+}
 
 /** Polls the keg service's fleet + tap-line lists. Mirrors useEstate's shape (HausWatch). */
 export function useKegs(pollMs = 8000) {
