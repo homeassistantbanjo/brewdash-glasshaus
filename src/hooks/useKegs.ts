@@ -10,7 +10,11 @@ export interface KegHealth {
 }
 export interface Keg {
   id: string; label: string; type: string; size_l: number; status: string; tap: number | null;
-  beer_batch: string | null; beer_style: string | null; beer_abv: number | null; filled_at: string | null;
+  beer_batch: string | null; beer_style: string | null; beer_abv: number | null;
+  // Present in the /api/kegs payload (Brewfather-sourced stats) — typed here so
+  // the taplist can show the same IBU/SRM/FG/OG chips the kiosk (taplistHtml) does.
+  beer_srm?: number | null; beer_ibu?: number | null; beer_fg?: number | null; beer_og?: number | null;
+  filled_at: string | null;
   lid_seal_at: string | null; lid_seal_life: number; post_seal_at: string | null; post_seal_life: number;
   dip_seal_at: string | null; dip_seal_life: number; cleaned_at: string | null; clean_type: string | null; clean_life: number;
   retired_at: string | null; notes: string | null; health: KegHealth;

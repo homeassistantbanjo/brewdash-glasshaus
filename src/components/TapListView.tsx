@@ -69,11 +69,31 @@ export function TapListView() {
   );
 }
 
+// Stat chip — mirrors the kiosk's .chip (value over a small uppercase label).
+function Chip({ label, value }: { label: string; value: string | null }) {
+  if (!value) return null;
+  return (
+    <span style={{
+      display: 'inline-flex', flexDirection: 'column', alignItems: 'center',
+      background: hexA(theme.color.text, 0.05), border: `1px solid ${theme.color.panelBorder}`,
+      borderRadius: theme.radius.sm, padding: '3px 8px', lineHeight: 1.1,
+    }}>
+      <b style={{ fontFamily: theme.font.mono, fontSize: 13, fontWeight: 700, color: theme.color.text, fontVariantNumeric: 'tabular-nums' }}>{value}</b>
+      <i style={{ fontSize: 9, letterSpacing: 1, color: theme.color.textFaint, textTransform: 'uppercase', fontStyle: 'normal', marginTop: 1 }}>{label}</i>
+    </span>
+  );
+}
+
 function TapCard({ tap, tapLabel, keg }: { tap: number; tapLabel: string; keg: Keg | undefined }) {
   const accent = theme.color.green;
   const beer = keg?.beer_batch || keg?.label || tapLabel || 'Unknown';
   const style = keg?.beer_style || null;
-  const abv = keg?.beer_abv != null ? `${keg.beer_abv}%` : null;
+
+  // Same chip set the kiosk (taplistHtml) shows: ABV / IBU / SRM / FG.
+  const abv = keg?.beer_abv != null ? `${keg.beer_abv.toFixed(1)}%` : null;
+  const ibu = keg?.beer_ibu != null ? String(Math.round(keg.beer_ibu)) : null;
+  const srm = keg?.beer_srm != null ? String(Math.round(keg.beer_srm)) : null;
+  const fg = keg?.beer_fg != null ? keg.beer_fg.toFixed(3) : null;
 
   return (
     <div style={{
@@ -82,17 +102,22 @@ function TapCard({ tap, tapLabel, keg }: { tap: number; tapLabel: string; keg: K
       background: `linear-gradient(160deg, ${hexA(accent, 0.08)}, ${theme.color.inset})`,
       borderRadius: theme.radius.lg,
       padding: '16px 18px',
-      display: 'flex', flexDirection: 'column', gap: 6, minHeight: 118,
+      display: 'flex', flexDirection: 'column', gap: 8, minHeight: 118,
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <span style={{
           fontFamily: theme.font.mono, fontSize: 11, fontWeight: 700, color: accent,
           border: `1px solid ${hexA(accent, 0.5)}`, borderRadius: theme.radius.sm, padding: '1px 7px',
         }}>TAP {tap}</span>
-        {abv && <span style={{ marginLeft: 'auto', fontFamily: theme.font.mono, fontSize: 12, color: theme.color.amber }}>{abv} ABV</span>}
       </div>
       <div style={{ fontFamily: theme.font.sans, fontSize: 20, fontWeight: 700, color: theme.color.text, lineHeight: 1.15 }}>{beer}</div>
-      {style && <div style={{ fontFamily: theme.font.sans, fontSize: 13, color: theme.color.textDim }}>{style}</div>}
+      {style && <div style={{ fontFamily: theme.font.sans, fontSize: 13, color: theme.color.textDim, marginTop: -2 }}>{style}</div>}
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 'auto' }}>
+        <Chip label="ABV" value={abv} />
+        <Chip label="IBU" value={ibu} />
+        <Chip label="SRM" value={srm} />
+        <Chip label="FG" value={fg} />
+      </div>
     </div>
   );
 }
