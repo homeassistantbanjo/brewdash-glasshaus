@@ -93,6 +93,24 @@ export const TANKS: TankConfig[] = [
     tiltAssign: 'input_select.tank_3_tilt',
     batchAssign: 'input_text.tank_3_batch',
   },
+  {
+    // Fourth fermenter (added 2026-11-02) — PLACEHOLDER. Its ITC-308 isn't paired in HA
+    // yet, so the probe/setpoint entities below don't exist and the card renders as an
+    // empty bay. Pair the controller via LocalTuya and name its entities to match these
+    // (tank_4_*) and the card fills in. Helpers (status/tilt/batch/temp_source/cleaned/
+    // expected_fg) were created via the HA API. Not in the programs/analyzer TANKS env
+    // yet — add tank_4 there once it has a controller.
+    id: 'tank_4',
+    label: 'Tank 4',
+    probeC: 'sensor.tank_4_probe_temp_c',
+    setpointRaw: 'number.tank_4_setpoint_raw',
+    controllerPower: null, // no plug yet
+    controllerBands: { cool: 30, heat: 70 }, // copied from tanks 2/3; retune once observed
+    status: 'input_select.tank_4_status',
+    cleaned: 'input_datetime.tank_4_last_cleaned',
+    tiltAssign: 'input_select.tank_4_tilt',
+    batchAssign: 'input_text.tank_4_batch',
+  },
 ];
 
 /** Shared glycol loop + brewery-wide entities. */

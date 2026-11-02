@@ -575,9 +575,15 @@ function HeadlineStat({ value, unit, label, sub, color, align, big, onClick }: {
       display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0,
       textAlign: align, alignItems: align === 'right' ? 'flex-end' : 'flex-start',
       cursor: onClick ? 'pointer' : undefined,
+      // size container so the big number can shrink to the flank's width (see below)
+      containerType: 'inline-size',
     }}>
       <div style={{
-        fontFamily: theme.font.mono, fontSize: big ? 38 : 24, fontWeight: 600, lineHeight: 1,
+        // A 6-char mono value ("1.0138") is ~3.6em wide. With 4 tanks across, the flank
+        // beside the ring gets narrower than 38px digits need and they clipped off the
+        // card edge — scale to 27cqi (≈ flank width / 3.7), capped at 38px, floored at 18px so
+        // it never shrinks to unreadable on a too-narrow screen (clips there instead).
+        fontFamily: theme.font.mono, fontSize: big ? 'clamp(18px, 27cqi, 38px)' : 24, fontWeight: 600, lineHeight: 1,
         color, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap',
         textShadow: textGlow(color, big ? 1.1 : 0.8),
       }}>

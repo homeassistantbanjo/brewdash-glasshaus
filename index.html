@@ -3,6 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- Kiosk viewport override: ?width=1920 lays the page out at that CSS width and the
+         browser scales it to the screen. The 14" wall tablet is 1920x1200 physical but
+         Android reports ~1280x800 CSS (1.5x density), which clips every tank card; the
+         layout targets 1920. Only applies when the param is present (800-3840). -->
+    <script>
+      (function () {
+        var w = Number(new URLSearchParams(location.search).get('width'));
+        if (w >= 800 && w <= 3840) {
+          document.querySelector('meta[name=viewport]').setAttribute('content', 'width=' + w + ', viewport-fit=cover');
+        }
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
