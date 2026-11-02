@@ -3,16 +3,43 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <!-- Kiosk viewport override: ?width=1920 lays the page out at that CSS width and the
-         browser scales it to the screen. The 14" wall tablet is 1920x1200 physical but
-         Android reports ~1280x800 CSS (1.5x density), which clips every tank card; the
-         layout targets 1920. Only applies when the param is present (800-3840). -->
+    <!-- Viewport width. The layout targets 1920 wide. The 14" wall tablet is 1920x1200
+         physical, but Android reports ~1280x800 CSS (1.5x density), which clipped every
+         tank card. So on a big Android TABLET (UA has "Android" but not "Mobile") that the
+         browser is downscaling, lay out at the screen's physical width automatically — the
+         kiosk needs no settings change. ?width=N (800-3840) overrides; ?width=0 disables. -->
     <script>
       (function () {
-        var w = Number(new URLSearchParams(location.search).get('width'));
+        var q = new URLSearchParams(location.search).get('width');
+        var w = Number(q);
+        if (q === null) {
+          var dpr = window.devicePixelRatio || 1;
+          var physical = Math.round(screen.width * dpr);
+          var ua = navigator.userAgent;
+          if (/Android/.test(ua) && !/Mobile/.test(ua) && dpr > 1 && physical >= 1900) w = Math.min(physical, 3840);
+        }
         if (w >= 800 && w <= 3840) {
           document.querySelector('meta[name=viewport]').setAttribute('content', 'width=' + w + ', viewport-fit=cover');
         }
+      })();
+    </script>
+    <!-- Self-update: a wall kiosk can't be refreshed by hand, so every 5 min re-fetch the
+         page and reload if the deployed bundle (hashed /assets/index-*.js) changed. No-op
+         in dev (no hashed bundle). -->
+    <script>
+      (function () {
+        var re = /\/assets\/index-[\w-]+\.js/;
+        setInterval(function () {
+          var cur = document.querySelector('script[type=module][src*="/assets/index-"]');
+          if (!cur) return;
+          fetch(location.pathname + location.search, { cache: 'no-store' })
+            .then(function (r) { return r.ok ? r.text() : ''; })
+            .then(function (html) {
+              var m = html.match(re);
+              if (m && cur.getAttribute('src').indexOf(m[0]) === -1) location.reload();
+            })
+            .catch(function () {});
+        }, 5 * 60 * 1000);
       })();
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
