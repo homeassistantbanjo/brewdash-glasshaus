@@ -26,7 +26,7 @@ const HA_TOKEN = req('HA_TOKEN');
 // responsive — those act within one tick. Override via TICK_MINUTES env.
 const TICK_MINUTES = Number(process.env.TICK_MINUTES || 5);
 const DRY_RUN = /^(1|true|yes)$/i.test(process.env.DRY_RUN || '');
-const TANKS = (process.env.TANKS || 'tank_1,tank_2,tank_3').split(',').map((t) => t.trim());
+const TANKS = (process.env.TANKS || 'tank_1,tank_2,tank_3,tank_4').split(',').map((t) => t.trim());
 // DEMO ONLY: multiply how fast each phase's clock runs. TIME_SCALE=3600 makes one
 // phase-*hour* elapse in one real *second*, so a program with elapsed-based advances
 // (and ramp everyHours steps) flows through its phases in seconds instead of days —

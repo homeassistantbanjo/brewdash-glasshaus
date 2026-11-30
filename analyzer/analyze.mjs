@@ -9,7 +9,7 @@ const ANTHROPIC_KEY = required('ANTHROPIC_API_KEY');
 const MODEL = process.env.ANTHROPIC_MODEL || 'claude-haiku-4-5-20251001';
 const INSIGHT_ENTITY = process.env.INSIGHT_ENTITY || 'sensor.glasshaus_insight';
 // GENERIC per-tank: mirror the programs runner's tank list (env-overridable).
-const TANKS = (process.env.TANKS || 'tank_1,tank_2,tank_3').split(',').map((t) => t.trim());
+const TANKS = (process.env.TANKS || 'tank_1,tank_2,tank_3,tank_4').split(',').map((t) => t.trim());
 
 function required(k) {
   const v = process.env[k];
