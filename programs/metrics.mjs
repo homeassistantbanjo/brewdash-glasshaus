@@ -125,6 +125,58 @@ export async function vmLastGravity(tankId, maxAgeMin = 120, nowMs = Date.now())
   return { sg, ageMin };
 }
 
+/**
+ * Pair `last_over_time` + `tlast_over_time` instant-query results (same selector) and
+ * return the value from the series whose LAST sample is newest. One batch can span
+ * several series (the `status`/`tilt` labels change over its life). PURE — exported for tests.
+ */
+export function parseNewestSample(lastJ, tlastJ, nowMs = Date.now()) {
+  const vals = lastJ?.data?.result, ts = tlastJ?.data?.result;
+  if (!Array.isArray(vals) || !Array.isArray(ts) || !vals.length) return null;
+  const key = (m) => JSON.stringify(Object.entries(m || {}).filter(([k]) => k !== '__name__').sort());
+  const tByKey = new Map(ts.map((r) => [key(r.metric), Number(r.value?.[1])]));
+  let best = null;
+  for (const r of vals) {
+    const sg = Number(r.value?.[1]);
+    const t = tByKey.get(key(r.metric));
+    if (!Number.isFinite(sg) || !Number.isFinite(t)) continue;
+    if (!best || t > best.t) best = { sg, t };
+  }
+  return best ? { sg: best.sg, ageMin: (nowMs / 1000 - best.t) / 60 } : null;
+}
+
+/** Earliest `tfirst_over_time` across series, as epoch ms (null if none). PURE — for tests. */
+export function parseEarliestTs(j) {
+  const res = j?.data?.result;
+  if (!Array.isArray(res)) return null;
+  const ts = res.map((r) => Number(r.value?.[1])).filter(Number.isFinite);
+  return ts.length ? Math.round(Math.min(...ts) * 1000) : null;
+}
+
+/**
+ * LAST stored gravity for THIS batch on THIS tank — no age cap. Scoped by the batch tag,
+ * so a newly assigned batch can never inherit the previous beer's gravity. Used when the
+ * Tilt is unassigned (moved to another batch) or has been gone longer than the short
+ * BLE-dropout hold: the batch's gravity doesn't vanish just because nothing is measuring
+ * it right now. DISPLAY ONLY, badged HELD. Returns { sg, ageMin } or null.
+ */
+export async function vmBatchLastGravity(tankId, batch, lookbackDays = 120, nowMs = Date.now()) {
+  if (!metricsConfigured() || !batch) return null;
+  const sel = `gh_ferment_gravity{tank="${tankId}",batch="${String(batch).replace(/"/g, '')}"}[${lookbackDays}d]`;
+  const [lastJ, tlastJ] = await Promise.all([
+    vmGet(`/api/v1/query?query=${encodeURIComponent(`last_over_time(${sel})`)}`),
+    vmGet(`/api/v1/query?query=${encodeURIComponent(`tlast_over_time(${sel})`)}`),
+  ]);
+  return parseNewestSample(lastJ, tlastJ, nowMs);
+}
+
+/** epoch ms of the FIRST gravity point ever logged for a batch (any tank) — ≈ pitch time. */
+export async function vmBatchFirstSeenMs(batch, lookbackDays = 120) {
+  if (!metricsConfigured() || !batch) return null;
+  const sel = `gh_ferment_gravity{batch="${String(batch).replace(/"/g, '')}"}[${lookbackDays}d]`;
+  return parseEarliestTs(await vmGet(`/api/v1/query?query=${encodeURIComponent(`tfirst_over_time(${sel})`)}`));
+}
+
 /** GET a VM API path, parse JSON. null on any failure. */
 function vmGet(path) {
   return new Promise((resolve) => {

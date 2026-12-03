@@ -13,8 +13,8 @@
 import { PRESETS } from './presets.mjs';
 import { resolveStartPhase, _internals } from './statemachine.mjs';
 const { clampPhaseIndex } = _internals;
-import { computeDerived, updateStableClock } from './derived.mjs';
-import { writeAllTankMetrics, vmGravitySlopePts, vmLastGravity } from './metrics.mjs';
+import { computeDerived, updateStableClock, resolvePitchedAt } from './derived.mjs';
+import { writeAllTankMetrics, vmGravitySlopePts, vmLastGravity, vmBatchLastGravity, vmBatchFirstSeenMs } from './metrics.mjs';
 import { computeHealth } from './monitor.mjs';
 import { decideCommand } from './decide.mjs';
 import { defaultState, hydrate, serialize, seedFromHelpers } from './tankstate.mjs';
@@ -63,7 +63,8 @@ async function bfFacts(batchKey) {
       // display fields so the runner keeps computing once the batch leaves the
       // HA (Fermenting-only) feed — see the og fallback in deriveTank.
       og: Number.isFinite(Number(j.og)) ? Number(j.og) : null,
-      fermentingStart: Number.isFinite(Number(j.fermentingStart)) ? Number(j.fermentingStart) : null,
+      // j.fermentingStart null → Number(null) = 0 = 1970 (was making pitchedAt/DAY bogus)
+      fermentingStart: j.fermentingStart != null && Number(j.fermentingStart) > 0 ? Number(j.fermentingStart) : null,
     };
     _bfFactsCache.set(batchKey, { at: Date.now(), facts });
     return facts;
@@ -610,16 +611,22 @@ async function deriveTank(tankId, by) {
   const HOLD_MAX_MIN = 120;                    // hold up to 2h; older than that, honestly blank
   const gravityLive = gravity != null && (ageMin == null || ageMin <= 20);
   let dispGravity = gravity, dispGravityAgeMin = ageMin, gravityHeld = false;
-  if (!gravityLive) {
-    const held = await vmLastGravity(tankId, HOLD_MAX_MIN).catch(() => null);
-    if (held) { dispGravity = held.sg; dispGravityAgeMin = held.ageMin; gravityHeld = true; }
-  }
   // batch is now the Brewfather batch NUMBER stored as free text (input_text).
   // Treat empty / 'None' / 'unknown' (HA's default initial input_text value) as
   // unassigned. Match by number first, then name (back-compat with any old value).
   const rawBatch = s(`input_text.${tankId}_batch`);
   const batchSel = (rawBatch && !['', 'none', 'None', 'unknown', 'unavailable'].includes(rawBatch))
     ? rawBatch : null;
+  const tiltAssigned = !!tiltSel && tiltSel.toLowerCase() !== 'none';
+  if (!gravityLive) {
+    // 1) short BLE-dropout hold (tank-scoped, ≤2h) — the original weak-signal mitigation.
+    let held = tiltAssigned ? await vmLastGravity(tankId, HOLD_MAX_MIN).catch(() => null) : null;
+    // 2) otherwise the batch's LAST reading, scoped to {tank, batch} so a new batch never
+    //    inherits the previous beer's number. Fixes "moved the Tilt to another batch and the
+    //    bitter's gravity vanished" — the beer is still at 1.014 whether or not a Tilt is in it.
+    if (!held && batchSel) held = await vmBatchLastGravity(tankId, batchSel).catch(() => null);
+    if (held) { dispGravity = held.sg; dispGravityAgeMin = held.ageMin; gravityHeld = true; }
+  }
   const bfData = by['sensor.brewfather_all_batches_data']?.attributes?.data || [];
   const batch = batchSel
     ? bfData.find((b) => String(b.batchNo) === batchSel || b.name === batchSel) || null
@@ -633,6 +640,10 @@ async function deriveTank(tankId, by) {
     : (facts?.og != null ? facts.og : null);
   const fermentingStartMs = batch?.fermentingStart ? Date.parse(batch.fermentingStart)
     : (facts?.fermentingStart != null ? facts.fermentingStart : null);
+  // Brewfather's start is a bare DATE (midnight) → use the first logged reading as pitch time.
+  const pitchedAtMs = batchSel
+    ? resolvePitchedAt(fermentingStartMs, await vmBatchFirstSeenMs(batchSel).catch(() => null))
+    : fermentingStartMs;
 
   // Feed the DISPLAY gravity (live, or the held last-good) into the 8h-peak window so
   // drop-from-peak keeps computing through a dropout. The window only ADVANCES on live
@@ -726,7 +737,8 @@ async function deriveTank(tankId, by) {
     // NUMBERS on-screen, but we still tell you the signal dropped.
     liveGravityAgeMin: ageMin,
     gravityHeld,
-    daysFermenting: fermentingStartMs ? (Date.now() - fermentingStartMs) / 86_400_000 : null,
+    daysFermenting: pitchedAtMs ? (Date.now() - pitchedAtMs) / 86_400_000 : null,
+    tiltAssigned,
     // min elapsed hours before velocity/ETA are trustworthy (early-batch suppression). Env override.
     minVelocityHours: Number(process.env.MIN_VELOCITY_HOURS || 12),
     // physical ceiling for gravity velocity (pts/day) — rejects garbage HA-stat rates on fresh
@@ -872,7 +884,7 @@ async function deriveTank(tankId, by) {
       // expose the RESOLVED og (from BF batch OR the container fallback) so other
       // services (analyzer) don't re-resolve it off the Fermenting-only HA feed and
       // wrongly see null for a Conditioning batch → the intermittent "no OG" warning.
-      attributes: { friendly_name: `${tankId} derived`, tank: tankId, ...d, og: og ?? null, dryHop: dryHopped, bfStatus: facts?.status ?? null, bfConditioned },
+      attributes: { friendly_name: `${tankId} derived`, tank: tankId, ...d, og: og ?? null, pitchedAt: pitchedAtMs ?? null, tiltAssigned, dryHop: dryHopped, bfStatus: facts?.status ?? null, bfConditioned },
     }),
   }).catch((e) => console.error(`[${tankId}] derived write failed:`, e.message));
 

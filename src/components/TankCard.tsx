@@ -255,11 +255,13 @@ export function TankCard({ tank, batch, controllerPower, focused, onClick }: {
               value={fmt(batch!.gravity.value, gdp)}
               color={batch!.gravityHeld ? theme.color.amber : theme.color.cyan}
               label={`→ FG ${batch!.expectedFg?.toFixed(3) ?? '—'}`}
-              sub={batch!.gravityHeld ? 'GRAVITY · HELD' : 'GRAVITY'} big
+              sub={batch!.gravityHeld ? (batch!.tiltColor ? 'GRAVITY · HELD' : 'GRAVITY · LAST') : 'GRAVITY'} big
               onClick={() => open({
                 label: 'Gravity', value: fmt(b!.gravity.value, gdp),
                 color: b!.gravityHeld ? theme.color.amber : theme.color.cyan,
-                blurb: b!.gravityHeld
+                blurb: b!.gravityHeld && !b!.tiltColor
+                  ? 'LAST gravity logged for this batch — no Tilt is assigned to it now (moved to another batch), so this is its final stored reading from our metrics store. Attenuation/ABV are computed from it.'
+                  : b!.gravityHeld
                   ? 'HELD last-good gravity — the Tilt has dropped off Bluetooth (weak signal), so this is the most recent value from our metrics store, not a live read. Attenuation/velocity are computed from it so the card stays whole; they refresh the moment the Tilt reconnects. Temp control is UNAFFECTED (it ignores held gravity).'
                   : 'Live specific gravity from the Tilt. Falls from the original gravity (OG) toward the expected final gravity (FG) as yeast ferment sugars. The full fermentation curve below is from Brewfather’s reading history.',
                 series: sgSeries, seriesLabel: 'Gravity curve (full ferment)',

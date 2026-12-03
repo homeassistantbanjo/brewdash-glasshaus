@@ -12,7 +12,7 @@ import {
   TankAlert, isActiveBrew,
 } from '../types/domain';
 import { toReading, composeBatch, normalizeReading,
-  calcAttenuation, calcAbv, calcAttenuationProgress } from '../data/derive';
+  calcAttenuation, calcAbv, calcAttenuationProgress, calcDaysFermenting } from '../data/derive';
 import {
   TANKS, PLANT, PLANT_DIAG, KEGERATOR, POWER_THRESHOLDS, tankControllerEnergy,
   tiltEntities, tiltStatEntities, derivedEntity, tiltSignalLostEntity,
@@ -550,6 +550,7 @@ interface AssignmentInputs {
   tiltGravityAgeMin: number | null;    // minutes since last Tilt reading
   gravityHeld: boolean;                // shown gravity is a HELD last-good value (Tilt dropout)
   heldGravityValue: number | null;     // the held SG itself (from VM), for the headline fallback
+  pitchedAt: number | null;            // runner's real pitch time (epoch ms) — BF only stores a date
   stableDays: number | null;           // days gravity has held terminal-stable
   terminalConfirmed: boolean;          // stable ≥ required window (3d, 6d dry-hop)
   dryHop: boolean;                     // recipe has a dry-hop step (from Brewfather)
@@ -599,6 +600,7 @@ function useTankAssignmentInputs(cfg: TankConfig): AssignmentInputs {
       tiltGravityAgeMin: numAttr(a.gravityAgeMin),
       gravityHeld: a.gravityHeld === true,
       heldGravityValue: numAttr(a.gravity),
+      pitchedAt: numAttr(a.pitchedAt),
       stableDays: numAttr(a.stableDays),
       terminalConfirmed: a.terminalConfirmed === true,
       dryHop: a.dryHop === true,
@@ -727,7 +729,7 @@ export function useActiveBatches(): { tanks: Tank[]; batches: (ActiveBatch | nul
   const batches = tanks.map((tank, i) => {
     const { tiltSel, batchSel, expectedFg, assignedAt,
       fermentationStarted, projectedFgReach, paceVsSchedule, derivedVelocityPerDay, alerts: tankAlerts,
-      gravityDropFromPeak, tiltGravityAgeMin, gravityHeld, heldGravityValue, stableDays, terminalConfirmed,
+      gravityDropFromPeak, tiltGravityAgeMin, gravityHeld, heldGravityValue, pitchedAt, stableDays, terminalConfirmed,
       dryHop, bfConditioned, conditionDays, conditioningDaysElapsed, readyToKeg } = assignments[i];
 
     // "None"/"none" (either casing) both mean "no Tilt assigned" — the HA
@@ -781,6 +783,9 @@ export function useActiveBatches(): { tanks: Tank[]; batches: (ActiveBatch | nul
       composed.gravityDropFromPeak = gravityDropFromPeak;
       composed.tiltGravityAgeMin = tiltGravityAgeMin;
       composed.gravityHeld = gravityHeld;
+      // DAY counter from the real pitch time (first logged reading), not Brewfather's
+      // midnight date — that read "0.7 days" an hour after pitching.
+      if (pitchedAt != null) composed.daysFermenting = calcDaysFermenting(pitchedAt, Date.now());
 
       // HELD-GRAVITY HEADLINE FALLBACK: the raw Tilt sensor is `unavailable` during a BLE
       // dropout, so composeBatch left gravity.value (and everything derived from it —

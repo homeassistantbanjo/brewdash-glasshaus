@@ -198,7 +198,10 @@ export function computeDerived(t, now = 0) {
   // Signal-lost keys off the TRUE live age (not the held display age): the hold keeps
   // numbers on-screen, but if the live Tilt hasn't reported in >15min we still say so.
   const signalAgeMin = liveGravityAgeMin != null ? liveGravityAgeMin : gravityAgeMin;
-  if (hasBatch && signalAgeMin != null && signalAgeMin > SIGNAL_LOST_MIN)
+  // No Tilt assigned (moved to another batch) → nothing is SUPPOSED to be reporting, so a
+  // held last reading is not a lost signal. (tiltAssigned undefined = legacy caller = assume yes.)
+  const tiltAssigned = t.tiltAssigned !== false;
+  if (hasBatch && tiltAssigned && signalAgeMin != null && signalAgeMin > SIGNAL_LOST_MIN)
     alerts.push({ key: 'signal_lost', severity: 'warning', label: gravityHeld ? 'TILT SIGNAL LOST (holding)' : 'TILT SIGNAL LOST' });
   // confirmed-terminal is a stronger, better milestone than bare near-terminal:
   // gravity has HELD stable for the required window (3d, or 6d dry-hopped).
@@ -235,6 +238,19 @@ export function computeDerived(t, now = 0) {
     // conditioning countdown (time-based; target resolved from Brewfather facts)
     conditionDays, conditioningDaysElapsed, readyToKeg,
   };
+}
+
+/**
+ * Real pitch time. Brewfather stores fermentationStartDate as a DATE (midnight), which made
+ * the day counter read ~0.7d the hour you pitched. The first gravity point we logged for the
+ * batch is the true start — use it when it lands on/after that date and within 48h of it;
+ * otherwise (no data, Tilt added days later, stale tank data) trust the Brewfather date. PURE.
+ */
+export function resolvePitchedAt(bfStartMs, firstSeenMs) {
+  if (bfStartMs == null) return null;
+  if (firstSeenMs == null) return bfStartMs;
+  const d = firstSeenMs - bfStartMs;
+  return d >= 0 && d < 48 * 3600e3 ? firstSeenMs : bfStartMs;
 }
 
 export const _fmt = { calcAttenuation, calcProgress, calcDaysToTerminal, projectedFgDate };

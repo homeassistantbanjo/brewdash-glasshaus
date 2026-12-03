@@ -280,7 +280,10 @@ async function bfGetBatch(batchIdOrNo) {
     // Fermenting (the HA integration drops non-Fermenting batches, so the app
     // falls back to this endpoint). Timestamps as epoch ms; og as SG.
     og: b.measuredOg ?? b.estimatedOg ?? null,
-    fermentingStart: b.fermentingStart ? Date.parse(b.fermentingStart) : null,
+    // Brewfather API v2 names it `fermentationStartDate` (epoch ms). `fermentingStart` is the
+    // HA integration's name and is NEVER on the raw API object — reading only it made every
+    // non-Fermenting batch lose its start date (→ the card's DAY counter vanished).
+    fermentingStart: n(b.fermentationStartDate) ?? (b.fermentingStart ? Date.parse(b.fermentingStart) : null),
     fermentingEnd: b.fermentingEnd ? Date.parse(b.fermentingEnd) : null,
     history,
     measured: {
