@@ -92,7 +92,10 @@ export function tankChecks(tankId, by) {
   }
   // tank probe (ITC-308 reading) — only meaningful with a batch
   if (hasBatch) {
-    out.push({ id: `sensor.${tankId}_probe_temp`, kind: 'both', maxAgeMin: 30,
+    // 12h, not 30m: LocalTuya pushes the ITC-308 probe only ON CHANGE, so a tank holding a
+    // steady temp goes hours without an update (false "stale" on tanks 1/3, 2026-12-02). A
+    // dropped connection shows as `unavailable` → caught immediately by the avail check.
+    out.push({ id: `sensor.${tankId}_probe_temp`, kind: 'both', maxAgeMin: 720,
       severity: 'warning', label: `${up(tankId)} probe temp` });
   }
   return out;

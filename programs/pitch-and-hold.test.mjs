@@ -51,3 +51,16 @@ test('parseEarliestTs returns min tfirst across series in ms, null on empty', ()
   assert.equal(parseEarliestTs({ data: { result: [] } }), null);
   assert.equal(parseEarliestTs(null), null);
 });
+
+// 2026-12-02 tank_2: pitched at 77°F, setpoint 52. Probe (against the jacket) hit 51 in an hour;
+// the beer core follows ~1°F/h. Tilt 64.4 vs probe 50.5 = 14°F gap → false ASSIGNMENT SUSPECT.
+// Beer moving TOWARD the setpoint = a pull-down, not a wrong Tilt.
+const PULL = { gravity: 1.0367, og: 1.037, expectedFg: 1.003, beerTempF: 64.4, probeTempF: 50.5, setpointF: 52 };
+test('pull-down (beer converging on setpoint) → NO assignment_suspect', () => {
+  const r = computeDerived({ ...PULL, beerTempTrendFPerHr: -1.1 }, Date.now());
+  assert.ok(!r.alerts.some((a) => a.key === 'assignment_suspect'), JSON.stringify(r.alerts));
+});
+test('same gap but beer NOT moving toward setpoint → assignment_suspect still fires', () => {
+  assert.ok(computeDerived({ ...PULL, beerTempTrendFPerHr: 0 }, Date.now()).alerts.some((a) => a.key === 'assignment_suspect'));
+  assert.ok(computeDerived({ ...PULL, beerTempTrendFPerHr: null }, Date.now()).alerts.some((a) => a.key === 'assignment_suspect'));
+});

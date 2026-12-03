@@ -193,7 +193,14 @@ export function computeDerived(t, now = 0) {
   // expected convergence, not a fault. Only fires once the temp has had time to catch up.
   if (dev != null && Math.abs(dev) > EXCURSION_F && !setpointSettling)
     alerts.push({ key: 'temp_excursion', severity: 'problem', label: 'TEMP EXCURSION' });
-  if (hasBatch && tiltProbeDeltaF != null && Math.abs(tiltProbeDeltaF) > SUSPECT_DELTA_F)
+  // PULL-DOWN / RAMP: the controller probe sits against the jacket and reaches the setpoint
+  // in minutes, while the beer core follows at ~1°F/h — a big Tilt-vs-probe gap is EXPECTED
+  // while the beer (Tilt temp) is moving toward the setpoint. A wrong Tilt doesn't track the
+  // tank's setpoint, so "converging" is the discriminator (beerTempTrendFPerHr from VM, 2h).
+  const trend = n(t.beerTempTrendFPerHr), bt = n(t.beerTempF), sp = n(t.setpointF);
+  const converging = trend != null && bt != null && sp != null && Math.abs(trend) >= 0.3
+    && Math.sign(sp - bt) === Math.sign(trend);
+  if (hasBatch && tiltProbeDeltaF != null && Math.abs(tiltProbeDeltaF) > SUSPECT_DELTA_F && !converging)
     alerts.push({ key: 'assignment_suspect', severity: 'problem', label: 'ASSIGNMENT SUSPECT' });
   // Signal-lost keys off the TRUE live age (not the held display age): the hold keeps
   // numbers on-screen, but if the live Tilt hasn't reported in >15min we still say so.

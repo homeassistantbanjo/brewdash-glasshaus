@@ -14,7 +14,7 @@ import { PRESETS } from './presets.mjs';
 import { resolveStartPhase, _internals } from './statemachine.mjs';
 const { clampPhaseIndex } = _internals;
 import { computeDerived, updateStableClock, resolvePitchedAt } from './derived.mjs';
-import { writeAllTankMetrics, vmGravitySlopePts, vmLastGravity, vmBatchLastGravity, vmBatchFirstSeenMs } from './metrics.mjs';
+import { writeAllTankMetrics, vmGravitySlopePts, vmLastGravity, vmBatchLastGravity, vmBatchFirstSeenMs, vmBeerTempTrendFPerHr } from './metrics.mjs';
 import { computeHealth } from './monitor.mjs';
 import { decideCommand } from './decide.mjs';
 import { defaultState, hydrate, serialize, seedFromHelpers } from './tankstate.mjs';
@@ -739,6 +739,8 @@ async function deriveTank(tankId, by) {
     gravityHeld,
     daysFermenting: pitchedAtMs ? (Date.now() - pitchedAtMs) / 86_400_000 : null,
     tiltAssigned,
+    // beer moving toward setpoint = pull-down → suppresses false ASSIGNMENT SUSPECT
+    beerTempTrendFPerHr: tiltAssigned ? await vmBeerTempTrendFPerHr(tankId).catch(() => null) : null,
     // min elapsed hours before velocity/ETA are trustworthy (early-batch suppression). Env override.
     minVelocityHours: Number(process.env.MIN_VELOCITY_HOURS || 12),
     // physical ceiling for gravity velocity (pts/day) — rejects garbage HA-stat rates on fresh

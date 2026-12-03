@@ -177,6 +177,20 @@ export async function vmBatchFirstSeenMs(batch, lookbackDays = 120) {
   return parseEarliestTs(await vmGet(`/api/v1/query?query=${encodeURIComponent(`tfirst_over_time(${sel})`)}`));
 }
 
+/** Beer-temp (Tilt) trend over the last `hours`, °F/hour (null if < ~1h of data). */
+export async function vmBeerTempTrendFPerHr(tankId, hours = 2, nowMs = Date.now()) {
+  if (!metricsConfigured()) return null;
+  const end = Math.floor(nowMs / 1000), start = end - hours * 3600;
+  const q = encodeURIComponent(`max(gh_ferment_beer_temp_f{tank="${tankId}"})`);
+  const j = await vmGet(`/api/v1/query_range?query=${q}&start=${start}&end=${end}&step=300`);
+  const v = j?.data?.result?.[0]?.values;
+  if (!Array.isArray(v) || v.length < 2) return null;
+  const [t0, a] = v[0], [t1, b] = v[v.length - 1];
+  const h = (Number(t1) - Number(t0)) / 3600;
+  if (h < 0.9 || !Number.isFinite(Number(a)) || !Number.isFinite(Number(b))) return null;
+  return (Number(b) - Number(a)) / h;
+}
+
 /** GET a VM API path, parse JSON. null on any failure. */
 function vmGet(path) {
   return new Promise((resolve) => {

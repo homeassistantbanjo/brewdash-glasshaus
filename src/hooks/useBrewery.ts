@@ -545,6 +545,8 @@ interface AssignmentInputs {
   /** active tank-scoped alerts (from HA alert binary_sensors). Signal-lost is
    *  added later in useActiveBatches (it's keyed by the resolved Tilt color). */
   alerts: TankAlert[];
+  /** the runner's derived sensor is live → its alert list is authoritative */
+  derivedPresent: boolean;
   // extra diagnostics for the card's 3rd metric row (null when unavailable)
   gravityDropFromPeak: number | null;  // pts below 8h peak
   tiltGravityAgeMin: number | null;    // minutes since last Tilt reading
@@ -601,6 +603,7 @@ function useTankAssignmentInputs(cfg: TankConfig): AssignmentInputs {
       gravityHeld: a.gravityHeld === true,
       heldGravityValue: numAttr(a.gravity),
       pitchedAt: numAttr(a.pitchedAt),
+      derivedPresent: Array.isArray(a.alerts),
       stableDays: numAttr(a.stableDays),
       terminalConfirmed: a.terminalConfirmed === true,
       dryHop: a.dryHop === true,
@@ -729,7 +732,7 @@ export function useActiveBatches(): { tanks: Tank[]; batches: (ActiveBatch | nul
   const batches = tanks.map((tank, i) => {
     const { tiltSel, batchSel, expectedFg, assignedAt,
       fermentationStarted, projectedFgReach, paceVsSchedule, derivedVelocityPerDay, alerts: tankAlerts,
-      gravityDropFromPeak, tiltGravityAgeMin, gravityHeld, heldGravityValue, pitchedAt, stableDays, terminalConfirmed,
+      gravityDropFromPeak, tiltGravityAgeMin, gravityHeld, heldGravityValue, pitchedAt, derivedPresent, stableDays, terminalConfirmed,
       dryHop, bfConditioned, conditionDays, conditioningDaysElapsed, readyToKeg } = assignments[i];
 
     // "None"/"none" (either casing) both mean "no Tilt assigned" — the HA
@@ -818,8 +821,10 @@ export function useActiveBatches(): { tanks: Tank[]; batches: (ActiveBatch | nul
           entityId: tiltSignalLostEntity(resolvedColor),
         });
       }
-      // client-side plausibility check (works even without the HA package)
-      if (composed.verification.status === 'suspect'
+      // client-side plausibility check — FALLBACK ONLY when the runner's derived sensor is
+      // absent. When present, the runner's verdict wins (it knows about pull-downs; this
+      // naive Tilt-vs-probe compare re-added a false ASSIGNMENT SUSPECT during one).
+      if (!derivedPresent && composed.verification.status === 'suspect'
           && !alerts.some((x) => x.key === 'assignment_suspect')) {
         alerts.push({
           key: 'assignment_suspect', severity: 'problem', label: 'ASSIGNMENT SUSPECT',

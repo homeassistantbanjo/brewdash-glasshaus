@@ -136,3 +136,21 @@ test('empty tank, no controller → silent (no nag)', () => {
   const checks = tankChecks('tank_3', by);
   assert.equal(checks.length, 0);
 });
+
+// 2026-12-02: LocalTuya pushes the ITC-308 probe ONLY when the value changes, so a tank holding
+// steady at 18.3°C for hours looked "stale" at 30m. A real connection drop makes the entity
+// `unavailable` (caught by avail). Staleness on the probe now only fires after 12h unchanged.
+test('ITC-308 probe unchanged 5h (steady temp) → NO stale warning', () => {
+  const by = healthyBy();
+  by['input_text.tank_1_batch'] = { state: '165' };
+  by['sensor.tank_1_probe_temp'] = { entity_id: 'sensor.tank_1_probe_temp', state: '64.9', last_updated: iso(296 * MIN) };
+  const { alerts } = computeHealth(by, NOW, ['tank_1']);
+  assert.ok(!alerts.some((x) => x.key === 'sensor.tank_1_probe_temp:stale'), JSON.stringify(alerts));
+});
+test('ITC-308 probe unchanged 13h → stale warning (genuinely frozen)', () => {
+  const by = healthyBy();
+  by['input_text.tank_1_batch'] = { state: '165' };
+  by['sensor.tank_1_probe_temp'] = { entity_id: 'sensor.tank_1_probe_temp', state: '64.9', last_updated: iso(13 * 60 * MIN) };
+  const { alerts } = computeHealth(by, NOW, ['tank_1']);
+  assert.ok(alerts.some((x) => x.key === 'sensor.tank_1_probe_temp:stale'), JSON.stringify(alerts));
+});
